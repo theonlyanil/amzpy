@@ -183,6 +183,14 @@ These configuration parameters can be adjusted:
 - lxml (for faster HTML parsing)
 - fake_useragent
 
+## Need this built for you?
+
+AmzPy is maintained by [Unreal Brains](https://unrealbrains.com). If you need reliable Amazon or other e-commerce price, stock and competitor data without babysitting scrapers, we build and maintain these pipelines for teams. Not sure your target is feasible? We offer a **$250 recorded Loom feasibility audit**, credited to any build.
+
+**[E-commerce data extraction & feasibility audit →](https://unrealbrains.com/services/ecommerce-price-intelligence?utm_source=github&utm_medium=readme&utm_campaign=amzpy)**
+
+---
+
 ## License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
