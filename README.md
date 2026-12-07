@@ -1,7 +1,9 @@
 # AmzPy - Amazon Product Scraper [![PyPI](https://img.shields.io/pypi/v/amzpy)](https://pypi.org/project/amzpy/)
-![AmzPy Logo](https://i.imgur.com/QxrE60H.png)
+<img src="graphics/amzpy_wide.png" alt="AmzPy Logo" width="100%">
 
-<a href="https://www.producthunt.com/posts/amzpy?embed=true&utm_source=badge-featured&utm_medium=badge&utm_souce=badge-amzpy" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=812920&theme=neutral&t=1737654254074" alt="AmzPy - A&#0032;lightweight&#0032;Amazon&#0032;product&#0032;scraper&#0032;library&#0046; | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+[![Byteful](assets/sponsors/byteful-banner.png)](https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=amzpy_github_sponsorship)
+
+*[Byteful](https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=amzpy_github_sponsorship) supplies ethical residential, mobile, ISP, and datacenter proxies, plus scraping and AI automation tools. Use code **`AMZPY10`**: 10% off residential proxies.*
 
 [![Proxy-Seller](assets/sponsors/proxy-seller-banner.png)](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ)
 
@@ -83,7 +85,10 @@ scraper = AmazonScraper(
 scraper.config('MAX_RETRIES = 5, REQUEST_TIMEOUT = 30, DELAY_BETWEEN_REQUESTS = (3, 8)')
 
 # Method 3: Using keyword arguments
-scraper.config(MAX_RETRIES=4, DEFAULT_IMPERSONATE="safari15")
+scraper.config(MAX_RETRIES=4, DEFAULT_IMPERSONATE="safari15_5")
+
+# Shortcuts for retries and delay (delay=3 waits 3-6 seconds)
+scraper = AmazonScraper(retries=5, delay=3)
 ```
 
 ### Advanced Search Features
@@ -129,6 +134,15 @@ for product in products:
         print(f"Badge: {product.get('badge')}")
 ```
 
+### Returned Fields
+
+| Method | Fields |
+|--------|--------|
+| `get_product_details` | `title`, `price`, `currency`, `brand`, `rating`, `img_url`, `url`, `asin` |
+| `search_products` | `title`, `asin`, `prime`, and when found: `url`, `brand`, `price`, `currency`, `original_price`, `discount_percent`, `img_url`, `rating`, `reviews_count`, `color_variants`, `badge`, `delivery_info`, `deal` |
+
+Product page fields can be `None`. Search result fields can be missing, so read them with `.get()`.
+
 ### Working with Proxies
 
 To distribute requests and avoid IP blocks, you can use proxies. We recommend [Proxy-Seller](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ) for high-performance residential, ISP, and IPv4/IPv6 proxies (use promo code `AMZPY` for 15% off).
@@ -160,8 +174,8 @@ AmzPy uses curl_cffi's browser impersonation to mimic real browser requests, sig
 ```python
 # Specify a particular browser to impersonate
 scraper = AmazonScraper(impersonate="chrome119")  # Chrome 119
-scraper = AmazonScraper(impersonate="safari15")   # Safari 15
-scraper = AmazonScraper(impersonate="firefox115") # Firefox 115
+scraper = AmazonScraper(impersonate="safari15_5") # Safari 15.5
+scraper = AmazonScraper(impersonate="firefox133") # Firefox 133
 ```
 
 ## Configuration Reference
@@ -173,11 +187,11 @@ These configuration parameters can be adjusted:
 | MAX_RETRIES | 3 | Maximum number of retry attempts for failed requests |
 | REQUEST_TIMEOUT | 25 | Request timeout in seconds |
 | DELAY_BETWEEN_REQUESTS | (2, 5) | Random delay range between requests (min, max) in seconds |
-| DEFAULT_IMPERSONATE | 'chrome119' | Default browser to impersonate |
+| DEFAULT_IMPERSONATE | 'chrome120' | Default browser to impersonate |
 
 ## Requirements
 
-- Python 3.6+
+- Python 3.7+ (recent curl_cffi releases need 3.10+)
 - curl_cffi (for enhanced anti-bot protection)
 - beautifulsoup4
 - lxml (for faster HTML parsing)
