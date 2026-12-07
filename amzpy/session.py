@@ -97,12 +97,12 @@ class AmzSession:
         # Set browser impersonation if provided, otherwise use default
         self.session.impersonate = impersonate or self.config['DEFAULT_IMPERSONATE']
 
-        # Get and Set Cookies from the base URL
-        self.session.get(self.base_url, headers=headers)
-        
-        # Configure proxies if provided
+        # Configure proxies before any request, so the real IP is never used
         if proxies:
             self.session.proxies = proxies
+
+        # Get and Set Cookies from the base URL
+        self.session.get(self.base_url, headers=headers)
             
         # Print session initialization info
         print(f"AmzSession initialized for amazon.{country_code}")
@@ -110,7 +110,7 @@ class AmzSession:
         print(f"User-Agent: {headers['User-Agent'][:50]}...")
         print("Fetched cookies:", self.session.cookies.get_dict())
         if proxies:
-            print(f"Using proxies: {proxies}")
+            print(f"Using proxies for: {', '.join(proxies)}")  # never log credentials
 
     def get(self, url: str, headers: Optional[Dict] = None) -> Optional[curl_cffi.requests.Response]:
         """
@@ -222,4 +222,6 @@ class AmzSession:
             **kwargs: Configuration key-value pairs to update
         """
         self.config.update(kwargs)
+        if 'DEFAULT_IMPERSONATE' in kwargs:
+            self.session.impersonate = kwargs['DEFAULT_IMPERSONATE']
         print(f"Updated session configuration: {kwargs}") 

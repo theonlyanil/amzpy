@@ -65,6 +65,10 @@ class AmazonScraper:
         if kwargs:
             self.user_config.update(kwargs)
 
+        # Keep the config in step, so a later config() call doesn't reset the browser
+        if impersonate:
+            self.user_config['DEFAULT_IMPERSONATE'] = impersonate
+
         self.session = AmzSession(
             country_code=country_code,
             impersonate=impersonate,
