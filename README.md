@@ -1,11 +1,11 @@
 # AmzPy - Amazon Product Scraper [![PyPI](https://img.shields.io/pypi/v/amzpy)](https://pypi.org/project/amzpy/)
-<img src="graphics/amzpy_wide.png" alt="AmzPy Logo" width="100%">
+<img src="https://raw.githubusercontent.com/theonlyanil/amzpy/main/graphics/amzpy_wide.png" alt="AmzPy Logo" width="100%">
 
-[![Byteful](assets/sponsors/byteful-banner.png)](https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=amzpy_github_sponsorship)
+[![Byteful](https://raw.githubusercontent.com/theonlyanil/amzpy/main/assets/sponsors/byteful-banner.png)](https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=amzpy_github_sponsorship)
 
 *[Byteful](https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=amzpy_github_sponsorship) supplies ethical residential, mobile, ISP, and datacenter proxies, plus scraping and AI automation tools. Use code **`AMZPY10`**: 10% off residential proxies.*
 
-[![Proxy-Seller](assets/sponsors/proxy-seller-banner.png)](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ)
+[![Proxy-Seller](https://raw.githubusercontent.com/theonlyanil/amzpy/main/assets/sponsors/proxy-seller-banner.png)](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ)
 
 *Exclusive: Use promo code **`AMZPY`** for **15% off** residential, ISP, and IPv4/IPv6 proxies at [Proxy-Seller](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ) (excludes mobile proxies).*
 

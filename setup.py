@@ -2,14 +2,14 @@ from setuptools import setup, find_packages
 
 setup(
     name="amzpy",
-    version="1.0.0",
+    version="1.0.1",
     description="A lightweight Amazon scraper library.",
     long_description=open("README.md").read(),
     long_description_content_type="text/markdown",
     author="Anil Sardiwal",
     author_email="theonlyanil@gmail.com",
     url="https://github.com/theonlyanil/amzpy",
-    packages=find_packages(),
+    packages=find_packages(include=["amzpy*"]),
     license_files = ('LICENSE'),
     install_requires=[
         "curl_cffi>=0.5.7",

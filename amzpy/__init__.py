@@ -17,6 +17,6 @@ Basic usage:
 
 from .scraper import AmazonScraper
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __author__ = "Anil Sardiwal"
 __license__ = "MIT"
