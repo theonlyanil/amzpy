@@ -207,7 +207,7 @@ AmzPy is maintained by [Unreal Brains](https://unrealbrains.com). If you need re
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under a Non-Commercial License: free for personal, non-commercial, educational, and scientific/research use only. For commercial use, please contact the author (details on the PyPI project page) for a commercial license. See the LICENSE file for details.
 
 ## Contributing
 
