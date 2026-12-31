@@ -5,10 +5,6 @@
 
 *[Byteful](https://byteful.com/?utm_source=github&utm_medium=github-sponsor&utm_campaign=amzpy_github_sponsorship) supplies ethical residential, mobile, ISP, and datacenter proxies, plus scraping and AI automation tools. Use code **`AMZPY10`**: 10% off residential proxies.*
 
-[![Proxy-Seller](https://raw.githubusercontent.com/theonlyanil/amzpy/main/assets/sponsors/proxy-seller-banner.png)](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ)
-
-*Exclusive: Use promo code **`AMZPY`** for **15% off** residential, ISP, and IPv4/IPv6 proxies at [Proxy-Seller](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ) (excludes mobile proxies).*
-
 AmzPy is a lightweight Python library for scraping product information from Amazon. It provides a simple interface to fetch product details like title, price, currency, and image URL while handling anti-bot measures automatically using curl_cffi for enhanced protection.
 
 ## Features
@@ -145,23 +141,20 @@ Product page fields can be `None`. Search result fields can be missing, so read 
 
 ### Working with Proxies
 
-To distribute requests and avoid IP blocks, you can use proxies. We recommend [Proxy-Seller](https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ) for high-performance residential, ISP, and IPv4/IPv6 proxies (use promo code `AMZPY` for 15% off).
+To distribute requests and avoid IP blocks, you can use proxies.
 
 ```python
 # Proxy Configuration Example
-# Recommended provider: Proxy-Seller (use code AMZPY for 15% off)
-# https://proxy-seller.com/?utm_source=github&utm_medium=referral&utm_campaign=partner_promo&utm_term=github&partner=SVB6YRD3SF30MZ
-
 # HTTP/HTTPS proxies
 proxies = {
-    "http": "http://user:pass@proxy-seller-ip:port",
-    "https": "http://user:pass@proxy-seller-ip:port"
+    "http": "http://user:pass@proxy-host:port",
+    "https": "http://user:pass@proxy-host:port"
 }
 
 # SOCKS5 proxies
 proxies = {
-    "http": "socks5://user:pass@proxy-seller-ip:port",
-    "https": "socks5://user:pass@proxy-seller-ip:port" 
+    "http": "socks5://user:pass@proxy-host:port",
+    "https": "socks5://user:pass@proxy-host:port" 
 }
 
 scraper = AmazonScraper(proxies=proxies)
