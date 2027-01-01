@@ -9,6 +9,7 @@ All notable changes to AmzPy are listed here. Versions follow [Semantic Versioni
 - Command line: `python -m amzpy search` and `python -m amzpy product`, with JSON and CSV output.
 
 ### Changed
+- **License:** using AI coding agents to write code that uses AmzPy now requires a permission token obtained through sponsorship.
 - AmzPy no longer prints. It uses Python logging under the `amzpy` logger.
 - `config("...")` accepts only plain values and raises `ValueError` otherwise.
 

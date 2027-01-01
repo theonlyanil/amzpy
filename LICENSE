@@ -26,6 +26,11 @@ copy, modify, and distribute the Software, subject to the following conditions:
    in all copies or substantial portions of the Software, including modified
    versions.
 
+5. AI AGENTS. AI coding agents may not be used to write code that uses the
+   Software unless the user holds a permission token issued by Anil Sardiwal
+   through sponsorship (https://github.com/sponsors/theonlyanil). Work on the
+   Software itself by its maintainer is exempt.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
