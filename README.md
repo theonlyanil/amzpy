@@ -134,10 +134,10 @@ for product in products:
 
 | Method | Fields |
 |--------|--------|
-| `get_product_details` | `title`, `price`, `currency`, `brand`, `rating`, `img_url`, `url`, `asin` |
+| `get_product_details` | `title`, `price`, `currency`, `brand`, `rating`, `reviews_count`, `availability`, `seller`, `features`, `images`, `img_url`, `url`, `asin` |
 | `search_products` | `title`, `asin`, `prime`, and when found: `url`, `brand`, `price`, `currency`, `original_price`, `discount_percent`, `img_url`, `rating`, `reviews_count`, `color_variants`, `badge`, `delivery_info`, `deal` |
 
-Product page fields can be `None`. Search result fields can be missing, so read them with `.get()`.
+Product page fields can be `None`, and `features` and `images` can be empty lists. `availability` is Amazon's own text, in the page's language. Search result fields can be missing, so read them with `.get()`.
 
 ### Handling Errors
 
@@ -156,6 +156,25 @@ except AmazonRequestError as e:      # network or HTTP error
 ```
 
 `price` is `None` when a product has no price of its own, for example when it is currently unavailable.
+
+### Command Line
+
+```bash
+python -m amzpy search "wireless earbuds" --country in --pages 2 -o earbuds.csv
+python -m amzpy product https://www.amazon.in/dp/B0FQFW4MVJ
+```
+
+Output is JSON on screen, or CSV with `--format csv` or a `.csv` output file. Use `--proxy URL` for a proxy and `-v` to see request logs. The command exits with status 1 if anything couldn't be fetched.
+
+### Logging
+
+AmzPy prints nothing. To see what it is doing, turn on Python logging:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO)   # DEBUG also shows every request
+```
 
 ### Working with Proxies
 

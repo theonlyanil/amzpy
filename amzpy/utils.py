@@ -137,3 +137,16 @@ def parse_rating(text: str) -> Optional[float]:
     # Some languages name the scale first: a bare "5" ahead of the rating
     rating = numbers[-1] if numbers[0] == "5" else numbers[0]
     return float(rating.replace(",", "."))
+
+
+def parse_count(text: str) -> Optional[int]:
+    """
+    Read a count such as "1,234 ratings", "(1.234)" or "(2.1K)".
+    """
+    text = text or ""
+    short = re.search(r"(\d+(?:[.,]\d+)?)\s*([KkMm])\b", text)
+    if short:
+        scale = 1_000 if short.group(2) in "Kk" else 1_000_000
+        return round(float(short.group(1).replace(",", ".")) * scale)
+    match = re.search(r"\d(?:[\d.,'\s]*\d)?", text)
+    return int(re.sub(r"\D", "", match.group())) if match else None

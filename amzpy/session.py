@@ -11,7 +11,9 @@ It handles:
 - Proxy support
 """
 
+import logging
 import random
+import re
 import time
 from typing import Callable, Dict, Optional
 
@@ -19,6 +21,14 @@ import curl_cffi.requests
 from fake_useragent import UserAgent
 
 from amzpy.errors import AmazonBlockedError, AmazonRequestError
+
+logger = logging.getLogger(__name__)
+
+
+def _redact(value) -> str:
+    """Hide the user:password part of any URL, such as a proxy in a network error."""
+    return re.sub(r"//[^/@\s]+@", "//***@", str(value))
+
 
 # Default configuration (can be overridden by user)
 DEFAULT_CONFIG = {
@@ -103,15 +113,14 @@ class AmzSession:
             self.session.proxies = proxies
 
         # Get and Set Cookies from the base URL
-        self.session.get(self.base_url, headers=headers)
-            
-        # Print session initialization info
-        print(f"AmzSession initialized for amazon.{country_code}")
-        print(f"Impersonating: {self.session.impersonate}")
-        print(f"User-Agent: {headers['User-Agent'][:50]}...")
-        print("Fetched cookies:", self.session.cookies.get_dict())
+        try:
+            self.session.get(self.base_url, headers=headers)
+        except Exception as e:
+            raise AmazonRequestError(f"Network error for {self.base_url}: {_redact(e)}") from None
+
+        logger.debug("Session ready for amazon.%s, impersonating %s", country_code, self.session.impersonate)
         if proxies:
-            print(f"Using proxies for: {', '.join(proxies)}")  # never log credentials
+            logger.debug("Using proxies for: %s", ", ".join(proxies))  # never log credentials
 
     def get(self, url: str, headers: Optional[Dict] = None,
             is_valid: Optional[Callable[[str], bool]] = None) -> curl_cffi.requests.Response:
@@ -164,7 +173,7 @@ class AmzSession:
             min_delay, max_delay = delay_range
             delay = random.uniform(min_delay * delay_factor, max_delay * delay_factor)
             
-            print(f"Request attempt {attempt+1}/{max_retries+1}: GET {url} (delay: {delay:.2f}s)")
+            logger.debug(f"Request attempt {attempt+1}/{max_retries+1}: GET {url} (delay: {delay:.2f}s)")
             time.sleep(delay)
 
             try:
@@ -175,9 +184,9 @@ class AmzSession:
                     allow_redirects=True
                 )
             except Exception as e:
-                print(f"Network error on attempt {attempt+1}: {e}")
+                logger.warning("Network error on attempt %s: %s", attempt + 1, _redact(e))
                 if attempt == max_retries:
-                    raise AmazonRequestError(f"Network error for {url}: {e}") from e
+                    raise AmazonRequestError(f"Network error for {url}: {_redact(e)}") from None
                 time.sleep(delay * 2)  # Longer delay after network error
                 continue
 
@@ -195,11 +204,11 @@ class AmzSession:
                     ok = "captcha" not in response.text.lower() \
                         and "api-services-support@amazon.com" not in response.text
                 if ok:
-                    print(f"Request successful: {url} (Status: {status})")
+                    logger.debug(f"Request successful: {url} (Status: {status})")
                     return response
                 error = AmazonBlockedError(f"CAPTCHA or incomplete page: {url}")
 
-            print(error)
+            logger.warning("%s (attempt %s of %s)", error, attempt + 1, max_retries + 1)
             if attempt == max_retries:
                 raise error
             time.sleep(delay * 3)
@@ -214,4 +223,4 @@ class AmzSession:
         self.config.update(kwargs)
         if 'DEFAULT_IMPERSONATE' in kwargs:
             self.session.impersonate = kwargs['DEFAULT_IMPERSONATE']
-        print(f"Updated session configuration: {kwargs}") 
+        logger.debug(f"Updated session configuration: {kwargs}") 

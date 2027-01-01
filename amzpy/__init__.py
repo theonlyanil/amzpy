@@ -15,9 +15,14 @@ Basic usage:
 :license: Non-Commercial, see LICENSE for more details.
 """
 
+import logging
+
 from .scraper import AmazonScraper
 from .errors import AmzPyError, AmazonBlockedError, AmazonRequestError
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __author__ = "Anil Sardiwal"
 __license__ = "Non-Commercial"
+
+# Silent unless the application configures logging
+logging.getLogger(__name__).addHandler(logging.NullHandler())

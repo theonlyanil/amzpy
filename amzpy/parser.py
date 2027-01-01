@@ -10,8 +10,9 @@ It uses BeautifulSoup to extract structured data from Amazon's HTML.
 """
 
 
-import re
 import json
+import logging
+import re
 from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
 from typing import Dict, Optional, TYPE_CHECKING, Any, List, Tuple
@@ -22,7 +23,9 @@ if TYPE_CHECKING:
 
 from amzpy.utils import (extract_brand_name, format_canonical_url, parse_amazon_url,
                          extract_asin, parse_price, parse_currency,
-                         parse_rating)
+                         parse_rating, parse_count)
+
+logger = logging.getLogger(__name__)
 
 # Containers holding the product's own price. Prices elsewhere on the page
 # belong to sponsored or similar items.
@@ -77,6 +80,39 @@ def _product_price(soup) -> Tuple[Optional[float], Optional[str]]:
     return None, None
 
 
+def _clean_text(element) -> Optional[str]:
+    """Visible text of an element with whitespace collapsed, or None."""
+    if not element:
+        return None
+    parts = [t for t in element.find_all(string=True) if t.parent.name not in ('script', 'style')]
+    return " ".join(" ".join(parts).split()) or None
+
+
+def _features(soup) -> List[str]:
+    """The "About this item" bullet points."""
+    for selector in ('#feature-bullets li', '#productFactsDesktopExpander li'):
+        found = [_clean_text(item) for item in soup.select(selector)]
+        if any(found):
+            return [text for text in found if text]
+    return []
+
+
+def _images(html_content: str, main_image: Optional[str]) -> List[str]:
+    """All gallery images of the shown product, largest version of each."""
+    # The list is usually wrapped as A.$.parseJSON('[...]')
+    match = re.search(r"'colorImages'\s*:\s*\{\s*'initial'\s*:\s*(?:A\.\$\.parseJSON\(\s*')?", html_content)
+    if match:
+        try:
+            entries, _ = json.JSONDecoder().raw_decode(html_content, match.end())
+            images = [e.get('hiRes') or e.get('large') for e in entries]
+            images = [url for url in images if url]
+            if images:
+                return images
+        except (ValueError, TypeError, AttributeError):
+            logger.debug("Could not read the image gallery")
+    return [main_image] if main_image else []
+
+
 def parse_product_page(html_content: str, url: str = None, country_code: str = None) -> Optional[Dict]:
     """
     Parse Amazon product page HTML and extract structured product data.
@@ -97,7 +133,7 @@ def parse_product_page(html_content: str, url: str = None, country_code: str = N
         None: If parsing fails or HTML indicates a CAPTCHA/block
     """
     if not html_content:
-        print("Error: Received empty HTML content")
+        logger.warning("Error: Received empty HTML content")
         return None
         
     # Use lxml parser for better performance
@@ -105,7 +141,7 @@ def parse_product_page(html_content: str, url: str = None, country_code: str = N
     
     # Check for CAPTCHA / Block Page before detailed parsing
     if _is_block_page(html_content) and not is_product_page(html_content):
-        print("Possible CAPTCHA or block page detected in HTML content")
+        logger.warning("Possible CAPTCHA or block page detected in HTML content")
         return None
     
     try:
@@ -177,13 +213,19 @@ def parse_product_page(html_content: str, url: str = None, country_code: str = N
             "brand": brand_name,
             "url": canonical_url,
             "asin": asin,
-            "rating": rating
+            "rating": rating,
+            "reviews_count": parse_count(_clean_text(soup.select_one('#acrCustomerReviewText'))),
+            "availability": _clean_text(soup.select_one('#availability')),
+            "seller": _clean_text(soup.select_one('#sellerProfileTriggerId') or soup.select_one(
+                '#merchantInfoFeature_feature_div .offer-display-feature-text-message')),
+            "features": _features(soup),
+            "images": _images(html_content, img_url)
         }
         
         return product_data
         
     except Exception as e:
-        print(f"Error parsing product page: {e}")
+        logger.warning(f"Error parsing product page: {e}")
         return None
 
 
@@ -210,7 +252,7 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
         Empty list: If parsing fails or HTML indicates a CAPTCHA/block
     """
     if not html_content:
-        print("Error: Received empty HTML content for search page")
+        logger.warning("Error: Received empty HTML content for search page")
         return []
     
     # Use lxml parser for better performance on large search pages
@@ -218,7 +260,7 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
     
     # Check for CAPTCHA / Block Page before detailed parsing
     if _is_block_page(html_content) and not is_search_page(html_content):
-        print("CAPTCHA or block page detected in search results")
+        logger.warning("CAPTCHA or block page detected in search results")
         return []
     
     # Prepare results list
@@ -237,7 +279,7 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
             # Try more generic selectors as fallback
             product_containers = soup.select('.s-result-item')
         
-        print(f"Found {len(product_containers)} potential product containers")
+        logger.debug(f"Found {len(product_containers)} potential product containers")
         
         # Process each product container
         for container in product_containers:
@@ -443,7 +485,7 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
                                         
                                     product_data['reviews_count'] = int(count)
                                 except ValueError:
-                                    print(f"Warning: Could not convert reviews count: '{count_text}'")
+                                    logger.warning(f"Warning: Could not convert reviews count: '{count_text}'")
                             break
                 
                 # Check for Prime eligibility
@@ -520,13 +562,13 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
                     results.append(product_data)
                 
             except Exception as e:
-                print(f"Error parsing individual search result: {e}")
+                logger.warning(f"Error parsing individual search result: {e}")
                 continue  # Skip this item and continue with the next
         
         return results
         
     except Exception as e:
-        print(f"Error parsing search page: {e}")
+        logger.warning(f"Error parsing search page: {e}")
         return []
 
 

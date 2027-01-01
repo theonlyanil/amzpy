@@ -13,14 +13,31 @@ The AmazonScraper class provides a simple interface for users
 while handling the complexity of Amazon's anti-bot measures underneath.
 """
 
+import ast
+import logging
 from typing import Dict, Optional, List, Union, Any
-import re
 
 from amzpy.session import AmzSession, DEFAULT_CONFIG
 from amzpy.errors import AmzPyError
 from amzpy.parser import (parse_product_page, parse_search_page, parse_pagination_url,
                           is_product_page, is_search_page)
 from amzpy.utils import parse_amazon_url
+
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_config_string(text: str) -> Dict:
+    """Read 'NAME = value, NAME = value' where values are plain Python literals."""
+    try:
+        call = ast.parse(f"_({text})", mode="eval").body
+        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name) \
+                or call.args or any(k.arg is None for k in call.keywords):
+            raise ValueError("expected NAME = value pairs")
+        return {k.arg: ast.literal_eval(k.value) for k in call.keywords}
+    except (SyntaxError, ValueError, TypeError) as e:
+        raise ValueError(f"Invalid configuration string {text!r}: {e}. "
+                         "Use 'NAME = value, NAME = value' with plain values.") from None
 
 
 class AmazonScraper:
@@ -78,7 +95,7 @@ class AmazonScraper:
             config=self.user_config
         )
         
-        print(f"AmazonScraper initialized for amazon.{country_code}")
+        logger.debug(f"AmazonScraper initialized for amazon.{country_code}")
         
     def config(self, config_str: str = None, **kwargs) -> Dict:
         """
@@ -97,20 +114,13 @@ class AmazonScraper:
             
         Returns:
             Dict: Current configuration after updates
+            
+        Raises:
+            ValueError: If config_str isn't 'NAME = value' pairs with plain values
         """
         # Process string configuration if provided
         if config_str:
-            # Parse the configuration string
-            try:
-                parts = config_str.split(',')
-                for part in parts:
-                    key, value = part.split('=', 1)
-                    key = key.strip()
-                    value = eval(value.strip())  # Safely evaluate the value
-                    self.user_config[key] = value
-            except Exception as e:
-                print(f"Error parsing configuration string: {e}")
-                print("Format should be: 'PARAM1 = value1, PARAM2 = value2'")
+            self.user_config.update(_parse_config_string(config_str))
         
         # Process keyword arguments if provided
         if kwargs:
@@ -144,12 +154,12 @@ class AmazonScraper:
         # Parse the URL to extract base_url and product_id (ASIN)
         parsed_info = parse_amazon_url(url)
         if not parsed_info:
-            print(f"Invalid Amazon product URL: {url}")
+            logger.warning(f"Invalid Amazon product URL: {url}")
             return None
 
         base_url, product_id = parsed_info
         product_url = f"{base_url}dp/{product_id}"  # Construct canonical URL
-        print(f"Fetching product data for ASIN: {product_id}")
+        logger.info(f"Fetching product data for ASIN: {product_id}")
 
         # Fetch the product page using the session
         response = self.session.get(product_url, is_valid=is_product_page)
@@ -162,10 +172,10 @@ class AmazonScraper:
         )
         
         if not product_data:
-            print(f"Failed to extract product data from: {product_url}")
+            logger.warning(f"Failed to extract product data from: {product_url}")
             return None
             
-        print(f"Successfully extracted data for: {product_data.get('title', 'Unknown Product')[:50]}...")
+        logger.info(f"Successfully extracted data for: {product_data.get('title', 'Unknown Product')[:50]}...")
         return product_data
 
     def search_products(self, query: str = None, search_url: str = None, max_pages: int = 1) -> List[Dict]:
@@ -193,14 +203,14 @@ class AmazonScraper:
         """
         # Validate that we have either a query or a search URL
         if not query and not search_url:
-            print("Error: Either a search query or search URL must be provided")
+            logger.error("Error: Either a search query or search URL must be provided")
             return []
             
         # Construct search URL if only query was provided
         if not search_url and query:
             search_url = f"https://www.amazon.{self.country_code}/s?k={query.replace(' ', '+')}"
             
-        print(f"Starting product search: {search_url}")
+        logger.info(f"Starting product search: {search_url}")
         
         all_products = []  # Collect products from all pages
         current_url = search_url
@@ -208,7 +218,7 @@ class AmazonScraper:
         
         # Paginate through search results
         while current_url and current_page <= max_pages:
-            print(f"\nScraping search page {current_page}/{max_pages}: {current_url}")
+            logger.info(f"\nScraping search page {current_page}/{max_pages}: {current_url}")
             
             # Fetch the search page
             try:
@@ -227,10 +237,10 @@ class AmazonScraper:
             
             # Check if we got valid results
             if not products:
-                print(f"No products found on page {current_page}")
+                logger.info(f"No products found on page {current_page}")
                 break
                 
-            print(f"Found {len(products)} products on page {current_page}")
+            logger.info(f"Found {len(products)} products on page {current_page}")
             all_products.extend(products)
             
             # Stop if we've reached the requested number of pages
@@ -240,11 +250,11 @@ class AmazonScraper:
             # Get URL for the next page
             next_url = parse_pagination_url(response.text, base_url)
             if not next_url:
-                print("No next page found. End of results.")
+                logger.info("No next page found. End of results.")
                 break
                 
             current_url = next_url
             current_page += 1
             
-        print(f"\nSearch completed. Total products found: {len(all_products)}")
+        logger.info(f"\nSearch completed. Total products found: {len(all_products)}")
         return all_products
