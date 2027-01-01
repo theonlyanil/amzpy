@@ -20,7 +20,61 @@ from typing import Dict, Optional, TYPE_CHECKING, Any, List, Tuple
 if TYPE_CHECKING:
     from amzpy.session import AmzSession
 
-from amzpy.utils import extract_brand_name, format_canonical_url, parse_amazon_url, extract_asin
+from amzpy.utils import (extract_brand_name, format_canonical_url, parse_amazon_url,
+                         extract_asin, parse_price, parse_currency,
+                         parse_rating)
+
+# Containers holding the product's own price. Prices elsewhere on the page
+# belong to sponsored or similar items.
+PRICE_BOXES = (
+    '#corePriceDisplay_desktop_feature_div', '#corePrice_feature_div',
+    '#corePrice_desktop', '#apex_desktop', '#tp_price_block_total_price_ww',
+    '#usedBuySection', '#priceblock_ourprice', '#priceblock_dealprice',
+    '#priceblock_saleprice', '#price_inside_buybox', '#kindle-price',
+)
+
+
+def is_product_page(html_content: str) -> bool:
+    """False for CAPTCHAs and the cut-down pages that carry no product data."""
+    return 'id="productTitle"' in html_content
+
+
+def is_search_page(html_content: str) -> bool:
+    """True for a results page, including one with no matches."""
+    return any(marker in html_content
+               for marker in ('s-main-slot', 's-result-item', 's-search-result'))
+
+
+def _is_block_page(html_content: str) -> bool:
+    return "captcha" in html_content.lower() or "api-services-support@amazon.com" in html_content
+
+
+def _product_price(soup) -> Tuple[Optional[float], Optional[str]]:
+    """Return (price, currency) from the product's own price box."""
+    for selector in PRICE_BOXES:
+        box = soup.select_one(selector)
+        if not box:
+            continue
+        # .a-text-price marks list prices and unit prices
+        for block in box.select('.a-price:not(.a-text-price)'):
+            offscreen = block.select_one('.a-offscreen')
+            offscreen_text = offscreen.text.strip() if offscreen else ''
+            whole = block.select_one('.a-price-whole')
+            if whole:
+                fraction = block.select_one('.a-price-fraction')
+                digits = re.sub(r'\D', '', whole.text)
+                price = float(f"{digits}.{fraction.text.strip() if fraction else 0}") if digits else None
+            else:
+                price = parse_price(offscreen_text)
+            if price is not None:
+                symbol = block.select_one('.a-price-symbol')
+                return price, symbol.text.strip() if symbol else parse_currency(offscreen_text)
+        # Older layouts put the price text straight into the element
+        if selector.startswith(('#priceblock', '#price_inside', '#kindle')):
+            text = box.text.strip()
+            if parse_price(text) is not None:
+                return parse_price(text), parse_currency(text)
+    return None, None
 
 
 def parse_product_page(html_content: str, url: str = None, country_code: str = None) -> Optional[Dict]:
@@ -50,7 +104,7 @@ def parse_product_page(html_content: str, url: str = None, country_code: str = N
     soup = BeautifulSoup(html_content, 'lxml')
     
     # Check for CAPTCHA / Block Page before detailed parsing
-    if "captcha" in html_content.lower() or "api-services-support@amazon.com" in html_content:
+    if _is_block_page(html_content) and not is_product_page(html_content):
         print("Possible CAPTCHA or block page detected in HTML content")
         return None
     
@@ -59,44 +113,7 @@ def parse_product_page(html_content: str, url: str = None, country_code: str = N
         title_element = soup.select_one('#productTitle')
         title = title_element.text.strip() if title_element else None
         
-        # Extract price information
-        # We check multiple price selectors since Amazon's HTML structure varies
-        price = None
-        price_whole = soup.select_one('.a-price-whole')
-        price_fraction = soup.select_one('.a-price-fraction')
-        
-        if price_whole:
-            # Get whole number part
-            price_text = price_whole.text.strip('.').replace(',', '')
-            # Add decimal part if available
-            if price_fraction:
-                fraction_text = price_fraction.text.strip()
-                price = float(f"{price_text}.{fraction_text}")
-            else:
-                price = float(price_text)
-        
-        # Alternative price selectors for different Amazon layouts
-        if price is None:
-            price_element = soup.select_one('span.a-offscreen')
-            if price_element:
-                price_text = price_element.text.strip()
-                # Extract numeric value from price text (e.g., "$29.99" -> 29.99)
-                price_match = re.search(r'[\d,]+\.?\d*', price_text)
-                if price_match:
-                    price = float(price_match.group().replace(',', ''))
-        
-        # Extract currency symbol
-        currency_element = soup.select_one('.a-price-symbol')
-        currency = currency_element.text.strip() if currency_element else None
-        
-        # Extract currency from alternate sources if first method fails
-        if not currency and price is not None:
-            price_element = soup.select_one('span.a-offscreen')
-            if price_element:
-                price_text = price_element.text.strip()
-                currency_match = re.search(r'^[^\d]+', price_text)
-                if currency_match:
-                    currency = currency_match.group().strip()
+        price, currency = _product_price(soup)
 
         # Extract brand name
         brand_name = None
@@ -146,9 +163,7 @@ def parse_product_page(html_content: str, url: str = None, country_code: str = N
         rating_element = soup.select_one('#acrPopover') or soup.select_one('span.a-icon-alt')
         if rating_element:
             rating_text = rating_element.get('title', '') or rating_element.text
-            rating_match = re.search(r'([\d\.]+)\s+out\s+of\s+5', rating_text)
-            if rating_match:
-                rating = float(rating_match.group(1))
+            rating = parse_rating(rating_text)
         
         # Format canonical URL if ASIN is available
         canonical_url = format_canonical_url(url, asin, country_code) if asin else url
@@ -202,7 +217,7 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
     soup = BeautifulSoup(html_content, 'lxml')
     
     # Check for CAPTCHA / Block Page before detailed parsing
-    if "captcha" in html_content.lower() or "api-services-support@amazon.com" in html_content:
+    if _is_block_page(html_content) and not is_search_page(html_content):
         print("CAPTCHA or block page detected in search results")
         return []
     
@@ -299,39 +314,20 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
                 price_element = container.select_one('.a-price .a-offscreen')
                 if price_element:
                     price_text = price_element.text.strip()
-                    # Parse price and currency
-                    currency_match = re.search(r'^[^\d]+', price_text)
-                    price_match = re.search(r'[\d,]+\.?\d*', price_text)
-                    
-                    if currency_match:
-                        product_data['currency'] = currency_match.group().strip()
-                    
-                    if price_match:
-                        price_str = price_match.group().replace(',', '')
-                        # Only convert to float if it's a valid number (not just a decimal point)
-                        if price_str and price_str != ".":
-                            try:
-                                product_data['price'] = float(price_str)
-                            except ValueError:
-                                # If conversion fails, just log and continue without price
-                                print(f"Warning: Could not convert price string: '{price_str}'")
+                    if parse_currency(price_text):
+                        product_data['currency'] = parse_currency(price_text)
+                    if parse_price(price_text) is not None:
+                        product_data['price'] = parse_price(price_text)
                         
                 # If price not found, try alternative selectors
                 if 'price' not in product_data:
                     price_whole = container.select_one('.a-price-whole')
                     price_fraction = container.select_one('.a-price-fraction')
                     if price_whole:
-                        price_text = price_whole.text.strip().replace(',', '')
-                        if price_text and price_text != ".":
-                            try:
-                                if price_fraction:
-                                    fraction_text = price_fraction.text.strip()
-                                    if fraction_text and fraction_text != ".":
-                                        product_data['price'] = float(f"{price_text}.{fraction_text}")
-                                else:
-                                    product_data['price'] = float(price_text)
-                            except ValueError:
-                                print(f"Warning: Could not convert price parts: '{price_text}' and '{fraction_text if price_fraction else ''}'")
+                        digits = re.sub(r'\D', '', price_whole.text)
+                        if digits:
+                            fraction = price_fraction.text.strip() if price_fraction else ''
+                            product_data['price'] = float(f"{digits}.{fraction or 0}")
                             
                 # Extract currency symbol if not already found
                 if 'currency' not in product_data and container.select_one('.a-price-symbol'):
@@ -341,20 +337,13 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
                 original_price_elem = container.select_one('.a-price.a-text-price .a-offscreen')
                 if original_price_elem:
                     original_price_text = original_price_elem.text.strip()
-                    price_match = re.search(r'[\d,]+\.?\d*', original_price_text)
-                    if price_match:
-                        price_str = price_match.group().replace(',', '')
-                        if price_str and price_str != ".":
-                            try:
-                                original_price = float(price_str)
-                                product_data['original_price'] = original_price
-                                
-                                # Calculate discount percentage if both prices are available
-                                if 'price' in product_data and product_data['price'] > 0:
-                                    discount = round(100 - (product_data['price'] / original_price * 100))
-                                    product_data['discount_percent'] = discount
-                            except ValueError:
-                                print(f"Warning: Could not convert original price string: '{price_str}'")
+                    original_price = parse_price(original_price_text)
+                    if original_price:
+                        product_data['original_price'] = original_price
+                        
+                        # Calculate discount percentage if both prices are available
+                        if product_data.get('price'):
+                            product_data['discount_percent'] = round(100 - (product_data['price'] / original_price * 100))
                 
                 # Extract discount percentage directly if available
                 discount_text = container.select_one('span:-soup-contains("% off")')
@@ -413,14 +402,9 @@ def parse_search_page(html_content: str, base_url: str = None, country_code: str
                                 rating_text = rating_element.parent.text.strip()
                             
                         # Extract the numeric rating
-                        rating_match = re.search(r'([\d\.]+)(?:\s+out\s+of\s+5)?', rating_text)
-                        if rating_match:
-                            rating_str = rating_match.group(1)
-                            if rating_str and rating_str != ".":
-                                try:
-                                    product_data['rating'] = float(rating_str)
-                                except ValueError:
-                                    print(f"Warning: Could not convert rating string: '{rating_str}'")
+                        rating = parse_rating(rating_text)
+                        if rating is not None:
+                            product_data['rating'] = rating
                             break
                 
                 # Extract reviews count (multiple possible formats)

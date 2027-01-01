@@ -139,6 +139,24 @@ for product in products:
 
 Product page fields can be `None`. Search result fields can be missing, so read them with `.get()`.
 
+### Handling Errors
+
+An empty list means Amazon had no matches. If a page can't be fetched, AmzPy raises an error instead:
+
+```python
+from amzpy import AmazonScraper, AmazonBlockedError, AmazonRequestError
+
+scraper = AmazonScraper()
+try:
+    products = scraper.search_products(query="wireless earbuds", max_pages=3)
+except AmazonBlockedError as e:      # CAPTCHA, throttling or an incomplete page
+    products = e.partial_results     # pages fetched before the block
+except AmazonRequestError as e:      # network or HTTP error
+    products = e.partial_results
+```
+
+`price` is `None` when a product has no price of its own, for example when it is currently unavailable.
+
 ### Working with Proxies
 
 To distribute requests and avoid IP blocks, you can use proxies.

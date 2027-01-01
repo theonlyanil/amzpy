@@ -17,7 +17,9 @@ from typing import Dict, Optional, List, Union, Any
 import re
 
 from amzpy.session import AmzSession, DEFAULT_CONFIG
-from amzpy.parser import parse_product_page, parse_search_page, parse_pagination_url
+from amzpy.errors import AmzPyError
+from amzpy.parser import (parse_product_page, parse_search_page, parse_pagination_url,
+                          is_product_page, is_search_page)
 from amzpy.utils import parse_amazon_url
 
 
@@ -134,7 +136,10 @@ class AmazonScraper:
             
         Returns:
             Dict: Extracted product details (title, price, etc.)
-            None: If URL is invalid or scraping fails
+            None: If the URL is invalid or the page can't be parsed
+            
+        Raises:
+            AmazonBlockedError, AmazonRequestError: If the page can't be fetched
         """
         # Parse the URL to extract base_url and product_id (ASIN)
         parsed_info = parse_amazon_url(url)
@@ -147,10 +152,7 @@ class AmazonScraper:
         print(f"Fetching product data for ASIN: {product_id}")
 
         # Fetch the product page using the session
-        response = self.session.get(product_url)
-        if not response or not response.text:
-            print(f"Failed to fetch product page for: {product_url}")
-            return None
+        response = self.session.get(product_url, is_valid=is_product_page)
         
         # Parse the product page HTML, passing country code for URL formatting
         product_data = parse_product_page(
@@ -183,7 +185,11 @@ class AmazonScraper:
             
         Returns:
             List[Dict]: List of product data dictionaries from search results
-            Empty list: If search fails or no products are found
+            Empty list: If no products are found
+            
+        Raises:
+            AmazonBlockedError, AmazonRequestError: If a page can't be fetched.
+            Products from earlier pages are in the error's partial_results.
         """
         # Validate that we have either a query or a search URL
         if not query and not search_url:
@@ -205,10 +211,11 @@ class AmazonScraper:
             print(f"\nScraping search page {current_page}/{max_pages}: {current_url}")
             
             # Fetch the search page
-            response = self.session.get(current_url)
-            if not response or not response.text:
-                print(f"Failed to fetch search page: {current_url}")
-                break
+            try:
+                response = self.session.get(current_url, is_valid=is_search_page)
+            except AmzPyError as error:
+                error.partial_results = all_products
+                raise
                 
             # Parse products from the current page, passing country code for URL formatting
             base_url = f"https://www.amazon.{self.country_code}"
@@ -220,7 +227,7 @@ class AmazonScraper:
             
             # Check if we got valid results
             if not products:
-                print(f"No products found on page {current_page} (or page was blocked)")
+                print(f"No products found on page {current_page}")
                 break
                 
             print(f"Found {len(products)} products on page {current_page}")

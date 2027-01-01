@@ -12,11 +12,12 @@ Basic usage:
     >>> print(details)
 
 :copyright: (c) 2026 by Anil Sardiwal.
-:license: MIT, see LICENSE for more details.
+:license: Non-Commercial, see LICENSE for more details.
 """
 
 from .scraper import AmazonScraper
+from .errors import AmzPyError, AmazonBlockedError, AmazonRequestError
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 __author__ = "Anil Sardiwal"
-__license__ = "MIT"
+__license__ = "Non-Commercial"

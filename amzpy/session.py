@@ -13,11 +13,12 @@ It handles:
 
 import random
 import time
-from typing import Dict, Optional, Tuple, Any, Union
+from typing import Callable, Dict, Optional
 
 import curl_cffi.requests
-from curl_cffi.requests.errors import RequestsError
 from fake_useragent import UserAgent
+
+from amzpy.errors import AmazonBlockedError, AmazonRequestError
 
 # Default configuration (can be overridden by user)
 DEFAULT_CONFIG = {
@@ -112,7 +113,8 @@ class AmzSession:
         if proxies:
             print(f"Using proxies for: {', '.join(proxies)}")  # never log credentials
 
-    def get(self, url: str, headers: Optional[Dict] = None) -> Optional[curl_cffi.requests.Response]:
+    def get(self, url: str, headers: Optional[Dict] = None,
+            is_valid: Optional[Callable[[str], bool]] = None) -> curl_cffi.requests.Response:
         """
         Perform a GET request using the curl_cffi session with smart retries.
         
@@ -128,8 +130,14 @@ class AmzSession:
             url (str): URL to fetch (absolute or relative to base_url)
             headers (Dict, optional): Additional headers to merge with defaults
             
+            is_valid (Callable, optional): Returns False if the HTML lacks the expected content
+            
         Returns:
-            Optional[curl_cffi.requests.Response]: Response object or None if all retries failed
+            curl_cffi.requests.Response: The successful response
+            
+        Raises:
+            AmazonBlockedError: CAPTCHA, throttling or a page without the expected content
+            AmazonRequestError: Network error or HTTP error status
         """
         # Normalize URL (handle both absolute and relative URLs)
         if not url.startswith("http"):
@@ -151,68 +159,50 @@ class AmzSession:
 
         # Retry loop with exponential backoff
         for attempt in range(max_retries + 1):
-            try:
-                # Calculate delay with some randomization (increases with each attempt)
-                delay_factor = 1 + (attempt * 0.5)  # Exponential backoff factor
-                min_delay, max_delay = delay_range
-                delay = random.uniform(min_delay * delay_factor, max_delay * delay_factor)
-                
-                # Log attempt information
-                print(f"Request attempt {attempt+1}/{max_retries+1}: GET {url} (delay: {delay:.2f}s)")
-                time.sleep(delay)
+            # Delay with some randomization (increases with each attempt)
+            delay_factor = 1 + (attempt * 0.5)
+            min_delay, max_delay = delay_range
+            delay = random.uniform(min_delay * delay_factor, max_delay * delay_factor)
+            
+            print(f"Request attempt {attempt+1}/{max_retries+1}: GET {url} (delay: {delay:.2f}s)")
+            time.sleep(delay)
 
-                # Make the actual request using curl_cffi
+            try:
                 response = self.session.get(
                     url,
                     headers=merged_headers,
                     timeout=timeout,
                     allow_redirects=True
                 )
-
-                # Handle HTTP error codes
-                if response.status_code != 200:
-                    print(f"Non-200 status code: {response.status_code}")
-                    
-                    # Handle server errors specifically (5xx)
-                    if 500 <= response.status_code < 600 and attempt < max_retries:
-                        print(f"Server error {response.status_code}, retrying...")
-                        continue
-                    
-                    # For other status codes, continue but warn
-                    print(f"Warning: Received HTTP {response.status_code} for {url}")
-
-                # Check for CAPTCHA/blocking patterns in the content
-                if "captcha" in response.text.lower() or "api-services-support@amazon.com" in response.text:
-                    print("CAPTCHA or anti-bot measure detected in response")
-                    
-                    if attempt < max_retries:
-                        # Apply a longer delay before the next retry for anti-bot
-                        captcha_delay = delay * 3
-                        print(f"Detected anti-bot measure. Waiting {captcha_delay:.2f}s before retry")
-                        time.sleep(captcha_delay)
-                        continue
-                    
-                    print("Failed to bypass anti-bot measures after all retries")
-                
-                # If everything is good, return the response
-                print(f"Request successful: {url} (Status: {response.status_code})")
-                return response
-
-            except RequestsError as e:
+            except Exception as e:
                 print(f"Network error on attempt {attempt+1}: {e}")
                 if attempt == max_retries:
-                    print(f"Max retries reached. Network error: {e}")
-                    return None
+                    raise AmazonRequestError(f"Network error for {url}: {e}") from e
                 time.sleep(delay * 2)  # Longer delay after network error
-                
-            except Exception as e:
-                print(f"Unexpected error on attempt {attempt+1}: {e}")
-                if attempt == max_retries:
-                    print(f"Max retries reached. Error: {e}")
-                    return None
-                time.sleep(delay * 2)
-        
-        return None
+                continue
+
+            status = response.status_code
+            if status in (429, 503):
+                error = AmazonBlockedError(f"Amazon throttled the request (HTTP {status}): {url}")
+            elif status >= 500:
+                error = AmazonRequestError(f"HTTP {status} for {url}")
+            elif status != 200:
+                raise AmazonRequestError(f"HTTP {status} for {url}")  # retrying won't help
+            else:
+                if is_valid:
+                    ok = is_valid(response.text)
+                else:
+                    ok = "captcha" not in response.text.lower() \
+                        and "api-services-support@amazon.com" not in response.text
+                if ok:
+                    print(f"Request successful: {url} (Status: {status})")
+                    return response
+                error = AmazonBlockedError(f"CAPTCHA or incomplete page: {url}")
+
+            print(error)
+            if attempt == max_retries:
+                raise error
+            time.sleep(delay * 3)
         
     def update_config(self, **kwargs):
         """

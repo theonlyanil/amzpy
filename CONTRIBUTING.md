@@ -48,6 +48,10 @@ git checkout -b feature/your-feature-name
 pytest
 ```
 
+## Changelog and Versions
+
+After each major code change (a fix, a feature or any change in behavior), add an entry to `CHANGELOG.md` and bump the version in both `setup.py` and `amzpy/__init__.py`: patch for fixes, minor for new features or changed behavior, major for large breaking changes.
+
 ## Pull Request Process
 
 1. Update the README.md with details of changes if needed
@@ -58,7 +62,6 @@ pytest
 ## Feature Suggestions
 
 - Add support for more product details (ratings, reviews, etc.)
-- Implement async support
 - Add proxy support
 - Create CLI interface
 - Add support for product variants
