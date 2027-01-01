@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="amzpy",
-    version="1.0.3",
+    version="1.2.0", entry_points={"console_scripts": ["amzpy=amzpy.cli:main"]},
     description="A lightweight Amazon scraper library.",
     long_description=open("README.md").read(),
     long_description_content_type="text/markdown",

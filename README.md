@@ -164,6 +164,8 @@ python -m amzpy search "wireless earbuds" --country in --pages 2 -o earbuds.csv
 python -m amzpy product https://www.amazon.in/dp/B0FQFW4MVJ
 ```
 
+After `pip install`, `amzpy` works in place of `python -m amzpy`.
+
 Output is JSON on screen, or CSV with `--format csv` or a `.csv` output file. Use `--proxy URL` for a proxy and `-v` to see request logs. The command exits with status 1 if anything couldn't be fetched.
 
 ### Logging
